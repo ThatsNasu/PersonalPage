@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { projects, type ProjectNode } from '$lib/projects';
+	import type { ProjectNode } from '$lib/projects';
 
-	const { children } = $props();
+	const { data, children } = $props();
 
 	// Path segments below /projects, e.g. ['valerify', 'extractor'].
 	const active = $derived(page.url.pathname.split('/').filter(Boolean).slice(1));
@@ -48,7 +48,7 @@
 				>
 					{node.title}
 				</a>
-				{#if onPath && node.children?.length}
+				{#if onPath && collapsed !== key && node.children.length}
 					{@render tree(node.children, path, depth + 1)}
 				{/if}
 			</li>
@@ -58,7 +58,7 @@
 
 <section class="flex min-h-screen">
 	<nav class="w-56 shrink-0 bg-neutral-300 dark:bg-neutral-950">
-		{@render tree(projects, [], 0)}
+		{@render tree(data.tree, [], 0)}
 	</nav>
 	<div class="max-w-[1200px] min-w-0 flex-1 p-8">
 		{@render children()}

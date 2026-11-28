@@ -6,29 +6,13 @@
 	<article class="flex flex-col gap-4">
 		<h1>{data.node.title}</h1>
 		<p>{data.node.description}</p>
-		{#if data.node.intent}
-			<section>
-				<h2>Intent</h2>
-				<p>{data.node.intent}</p>
-			</section>
-		{/if}
-		{#if data.node.progress}
-			<section>
-				<h2>Progress</h2>
-				<p>{data.node.progress}</p>
-			</section>
-		{/if}
-		{#if data.node.links?.length}
-			<section>
-				<h2>Links</h2>
-				<ul>
-					{#each data.node.links as link (link.url)}
-						<li><a href={link.url} target="_blank" rel="noopener noreferrer">{link.title}</a></li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-		{#if data.node.children?.length}
+		<section>
+			<h2>Links</h2>
+			<ul>
+				<li><a href={data.node.webUrl} target="_blank" rel="noopener noreferrer">GitLab</a></li>
+			</ul>
+		</section>
+		{#if data.node.children.length}
 			<section>
 				<h2>Contains</h2>
 				<ul>
