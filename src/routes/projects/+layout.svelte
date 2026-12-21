@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { ProjectNode } from '$lib/projects';
+	import { ChevronRight, ChevronDown, Cube } from 'radix-icons-svelte';
 
 	const { data, children } = $props();
 
@@ -40,15 +41,21 @@
 			{@const onPath = active[depth] === node.slug}
 			{@const key = path.join('/')}
 			{@const selected = onPath && active.length === path.length}
+			{@const open = onPath && collapsed !== key && node.children.length > 0}
 			<li>
 				<a
 					href="/projects/{key}"
-					class="block px-4 py-2 {selected ? 'font-bold' : ''}"
+					class="flex items-center gap-2 px-4 py-2 {selected ? 'font-bold' : ''}"
 					onclick={(e) => toggle(e, key, selected)}
 				>
-					{node.title}
+					{#if node.kind === 'group'}
+						{#if open}<ChevronDown class="shrink-0" />{:else}<ChevronRight class="shrink-0" />{/if}
+					{:else}
+						<Cube class="shrink-0 opacity-60" />
+					{/if}
+					<span class="min-w-0 truncate">{node.title}</span>
 				</a>
-				{#if onPath && collapsed !== key && node.children.length}
+				{#if open}
 					{@render tree(node.children, path, depth + 1)}
 				{/if}
 			</li>
