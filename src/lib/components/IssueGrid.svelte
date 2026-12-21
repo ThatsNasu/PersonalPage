@@ -1,0 +1,101 @@
+<script lang="ts">
+	import { columnsFor, gap } from '$lib/grid';
+	import { statusOf, statuses } from '$lib/status';
+
+	type Issue = {
+		project: string;
+		iid: number;
+		title: string;
+		state: string;
+		labels: string[];
+		webUrl: string;
+	};
+	// `named` puts the project in front of the number, for a scope of more than one project.
+	let { issues, named = false }: { issues: Issue[]; named?: boolean } = $props();
+	const nameOf = (issue: Issue) => `${named ? issue.project : ''}#${issue.iid} ${issue.title}`;
+
+	// What the hovered or focused square says: the title is shown in a line below the grid.
+	let caption = $state('');
+	// The width beside the legend decides the columns.
+	let width = $state(0);
+	const perRow = $derived(columnsFor(width));
+
+	// The legend counts what the grid shows: the same issues, the same mapping to a status.
+	// The statuses the legend has switched on; none switched on shows every issue.
+	let selected = $state<string[]>([]);
+	const shown = $derived(
+		selected.length === 0
+			? issues
+			: issues.filter((issue) => selected.includes(statusOf(issue).name))
+	);
+	function toggle(name: string) {
+		selected = selected.includes(name)
+			? selected.filter((other) => other !== name)
+			: [...selected, name];
+	}
+
+	const counts = $derived(
+		statuses.map((status) => issues.filter((issue) => statusOf(issue) === status).length)
+	);
+</script>
+
+<div class="flex flex-wrap items-start gap-x-10 gap-y-4">
+	<div class="min-w-80 flex-1" bind:clientWidth={width}>
+		{#if issues.length === 0}
+			<p class="text-neutral-500 dark:text-neutral-400">No issues here yet.</p>
+		{:else}
+			<ul
+				class="grid list-none p-0"
+				style="display: grid; gap: {gap}px; grid-template-columns: repeat({perRow}, minmax(0, 1fr))"
+				aria-label="Issues"
+			>
+				{#each shown as issue (issue.webUrl)}
+					{@const status = statusOf(issue)}
+					<li class="m-0 aspect-square p-0">
+						<a
+							href={issue.webUrl}
+							target="_blank"
+							rel="external noopener noreferrer"
+							class="block size-full rounded-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100"
+							style="background-color: {status.color}"
+							title="{nameOf(issue)} ({status.name})"
+							aria-label="{nameOf(issue)}, {status.name}"
+							onpointerenter={() => (caption = `${nameOf(issue)} (${status.name})`)}
+							onfocus={() => (caption = `${nameOf(issue)} (${status.name})`)}
+							onpointerleave={() => (caption = '')}
+							onblur={() => (caption = '')}
+						></a>
+					</li>
+				{/each}
+			</ul>
+			{#if shown.length === 0}
+				<p class="text-neutral-500 dark:text-neutral-400">
+					No issue has a status that is switched on.
+				</p>
+			{/if}
+			<p class="mt-2 min-h-6 text-sm" aria-live="polite">{caption}</p>
+		{/if}
+	</div>
+	<ul
+		class="m-0 flex list-none flex-col gap-1 p-0 text-sm text-neutral-500 dark:text-neutral-400"
+		aria-label="Legend"
+	>
+		{#each statuses as status, index (status.name)}
+			<li class="m-0 p-0">
+				<button
+					type="button"
+					class="flex w-full cursor-pointer items-center gap-1 rounded-sm border border-transparent px-1 text-left hover:text-neutral-900 dark:hover:text-neutral-100"
+					class:border-neutral-500={selected.includes(status.name)}
+					class:text-neutral-900={selected.includes(status.name)}
+					class:opacity-50={selected.length > 0 && !selected.includes(status.name)}
+					aria-pressed={selected.includes(status.name)}
+					onclick={() => toggle(status.name)}
+				>
+					<span class="inline-block size-3 rounded-sm" style="background-color: {status.color}"
+					></span>
+					{status.name} ({counts[index]})
+				</button>
+			</li>
+		{/each}
+	</ul>
+</div>
