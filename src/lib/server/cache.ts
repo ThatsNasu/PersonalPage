@@ -7,7 +7,15 @@
 // of the instance is a task as well, so that a new top-level group is found. A scan that
 // fails keeps the last state. Only a request during the first fill waits for it; every other
 // request reads the cache.
-import { buildTree, owned, owner, readAll, type GitLabGroup, type GitLabProject } from './gitlab';
+import {
+	buildTree,
+	hasToken,
+	owned,
+	owner,
+	readAll,
+	type GitLabGroup,
+	type GitLabProject
+} from './gitlab';
 import { readIssues, reasonOf, type Answer, type Snapshot } from './issues';
 import type { ProjectNode } from '$lib/projects';
 
@@ -110,7 +118,9 @@ async function run(task: Task): Promise<boolean> {
 		if (task.kind === 'group') {
 			if (task.path !== owner && !groups.has(task.path)) return false;
 			if (task.path === owner) {
-				const own = await readAll<GitLabProject>(`users/${owner}/projects?visibility=public`);
+				const own = await readAll<GitLabProject>(
+					`users/${owner}/projects?visibility=public${owned}`
+				);
 				replaceChildren(owner, [], own);
 			} else {
 				const id = encodeURIComponent(task.path);
@@ -144,6 +154,12 @@ async function work() {
 
 /** The first fill: every group and project, then the issues of every repository, one after the other. */
 async function fill() {
+	if (!hasToken) {
+		console.error(
+			`${new Date().toISOString()} warning GITLAB_TOKEN is not set: no group or project is listed`
+		);
+		return;
+	}
 	for (;;) {
 		try {
 			const [allGroups, allProjects] = await Promise.all([

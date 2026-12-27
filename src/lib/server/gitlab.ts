@@ -10,12 +10,14 @@ export const owner = 'thatsnasu';
 
 /**
  * A read-only token of the owner (scope `read_api`), set by the environment of the deployment.
- * With it the lists contain only what the owner owns; it stays on the server and is used for
- * the lists of groups and projects only. Without it (local work) every public group and
- * project is listed.
+ * The lists of groups and projects ask GitLab only for those the owner of the token owns
+ * (`min_access_level=50`, the role Owner in their member lists), so a public group or project
+ * of someone else never appears. Without the token nothing is listed: the member lists are
+ * not readable anonymously. The token stays on the server and is used for these lists only.
  */
 const token = env.GITLAB_TOKEN;
-export const owned = token ? '&min_access_level=50' : '';
+export const hasToken = Boolean(token);
+export const owned = '&min_access_level=50';
 
 const maxPages = 50;
 /** How long one request may take. */
