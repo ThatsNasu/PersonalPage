@@ -5,12 +5,16 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Sun, Moon } from 'radix-icons-svelte';
 	import { toggleMode } from 'mode-watcher';
+
+	// The height of the fixed header, for content that sticks below it (--header-height).
+	let headerHeight = 0;
 </script>
 
 <ModeWatcher />
 
 <section
 	id="header"
+	bind:clientHeight={headerHeight}
 	class="border-neutral border-accent-foreground fixed top-0 z-50 flex w-full items-center justify-between gap-1 border-b p-4 px-6"
 >
 	<a href="/">ThatsNasu</a>
@@ -60,7 +64,7 @@
 		</Button>
 	</nav>
 </section>
-<main>
+<main style="--header-height: {headerHeight}px">
 	<slot />
 </main>
 <footer class="flex flex-col justify-around gap-2 p-4 text-white sm:flex-row">

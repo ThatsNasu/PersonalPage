@@ -99,8 +99,11 @@
 			<p class="mt-2 min-h-6 text-sm" aria-live="polite">{caption}</p>
 		{/if}
 	</div>
+	<!-- The legend sticks below the fixed header of the site (its height comes from the layout)
+	     while the grid is scrolled past it, and stays in place when scrolled up. -->
 	<ul
-		class="m-0 flex list-none flex-col gap-1 p-0 text-sm text-neutral-500 dark:text-neutral-400"
+		class="sticky m-0 flex list-none flex-col gap-1 p-0 text-sm text-neutral-500 dark:text-neutral-400"
+		style="top: calc(var(--header-height, 0px) + 1rem)"
 		aria-label="Legend"
 	>
 		{#each statuses as status, index (status.name)}
