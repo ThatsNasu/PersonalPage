@@ -24,8 +24,8 @@ export type Snapshot = {
 /** What the page gets: the snapshot (none if the API was never reached) and whether it is older than the interval. */
 export type Answer = { snapshot: Snapshot | null; stale: boolean };
 
-/** How often the browser asks for a newer state. */
-export const interval = 5 * 60 * 1000;
+/** How often the page asks its server for the state; the server answers from its cache. */
+export const interval = 60 * 1000;
 const maxPages = 50;
 
 type GitLabIssue = {
