@@ -3,7 +3,7 @@
 	import { asset } from '$app/paths';
 	import { clock, refresh, untilNext } from '$lib/refresh';
 
-	let { readAt, interval, stale }: { readAt: number | null; interval: number; stale: boolean } =
+	const { readAt, interval, stale }: { readAt: number | null; interval: number; stale: boolean } =
 		$props();
 
 	let now = $state(Date.now());

@@ -50,7 +50,11 @@ export default [
 			'no-var': 'error',
 			'no-console': 'off',
 			'svelte/no-navigation-without-resolve': 'off',
-			'svelte/require-each-key': 'error'
+			'svelte/require-each-key': 'error',
+			// The components are TypeScript: svelte-check knows the globals of the browser
+			// (setInterval, fetch) and reports a name that is not defined, which this rule
+			// does not know without an environment.
+			'no-undef': 'off'
 		}
 	},
 	prettier
