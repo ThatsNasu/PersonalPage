@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { projectsIn, resolvePath } from '$lib/projects';
-import { issuesOf } from '$lib/server';
+import { cycle, issuesOf } from '$lib/server';
 import { interval } from '$lib/server/issues';
 
 export async function load({ params, parent }) {
@@ -19,6 +19,7 @@ export async function load({ params, parent }) {
 		issues: snapshot?.issues ?? null,
 		readAt: snapshot?.readAt ?? null,
 		stale,
-		interval
+		interval,
+		cycle: cycle()
 	};
 }

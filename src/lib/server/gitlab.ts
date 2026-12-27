@@ -1,6 +1,6 @@
-// The projects tree, built from the public groups and projects of the GitLab instance that
-// the owner owns, and kept for a few minutes; when the API cannot be reached the
-// last state is served. Visitors' browsers only talk to the site.
+// Reading the GitLab instance: the requests and their rate limit, the lists of groups and
+// projects that the owner owns, and the tree built from them. The cache that keeps them is
+// in cache.ts. Visitors' browsers only talk to the site.
 import { env } from '$env/dynamic/private';
 import type { ProjectNode } from '$lib/projects';
 
@@ -10,19 +10,23 @@ export const owner = 'thatsnasu';
 
 /**
  * A read-only token of the owner (scope `read_api`), set by the environment of the deployment.
- * With it the lists contain only what the owner owns; it stays on the server and is used for
- * these two lists only. Without it (local work) every public group and project is listed.
+ * The lists of groups and projects ask GitLab only for those the owner of the token owns
+ * (`min_access_level=50`, the role Owner in their member lists), so a public group or project
+ * of someone else never appears. Without the token nothing is listed: the member lists are
+ * not readable anonymously. The token stays on the server and is used for these lists only.
  */
 const token = env.GITLAB_TOKEN;
-const owned = token ? '&min_access_level=50' : '';
+export const hasToken = Boolean(token);
+export const owned = '&min_access_level=50';
 
-const interval = 5 * 60 * 1000;
 const maxPages = 50;
+/** How long one request may take. */
+const timeout = 10_000;
+/** How long to wait after a 429 that names no time. */
+const defaultRetryAfter = 60_000;
 
-type Fetch = typeof fetch;
-
-type GitLabGroup = { full_path: string; name: string; description: string; web_url: string };
-type GitLabProject = {
+export type GitLabGroup = { full_path: string; name: string; description: string; web_url: string };
+export type GitLabProject = {
 	path: string;
 	path_with_namespace: string;
 	issues_enabled?: boolean;
@@ -32,15 +36,37 @@ type GitLabProject = {
 	namespace: { kind: string; full_path: string };
 };
 
-async function readAll<T>(fetcher: Fetch, path: string): Promise<T[]> {
+// No request goes out before this time: the rate limit of the instance says when. A 429 sets
+// it to the time its Retry-After names, and an answer whose RateLimit-Remaining is 0 to the
+// time its RateLimit-Reset names; an instance without rate limits sends neither.
+let notBefore = 0;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A request to the API of the instance that keeps to its rate limit; a 429 is tried again, twice at most. */
+export async function request(url: string, headers?: Record<string, string>): Promise<Response> {
+	for (let attempt = 0; ; attempt += 1) {
+		const wait = notBefore - Date.now();
+		if (wait > 0) await sleep(wait);
+		const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeout) });
+		const reset = Number(response.headers.get('ratelimit-reset'));
+		if (response.headers.get('ratelimit-remaining') === '0' && reset > 0)
+			notBefore = Math.max(notBefore, reset * 1000);
+		if (response.status !== 429 || attempt >= 2) return response;
+		const after = Number(response.headers.get('retry-after'));
+		notBefore = Date.now() + (after > 0 ? after * 1000 : defaultRetryAfter);
+	}
+}
+
+/** Reads every page of a list of the API, with the token of the owner when there is one. */
+export async function readAll<T>(path: string): Promise<T[]> {
 	const all: T[] = [];
 	let page = '1';
 	for (let n = 0; page && n < maxPages; n += 1) {
 		const sep = path.includes('?') ? '&' : '?';
-		const response = await fetcher(`${instance}/api/v4/${path}${sep}per_page=100&page=${page}`, {
-			signal: AbortSignal.timeout(10_000),
-			headers: token ? { 'PRIVATE-TOKEN': token } : undefined
-		});
+		const response = await request(
+			`${instance}/api/v4/${path}${sep}per_page=100&page=${page}`,
+			token ? { 'PRIVATE-TOKEN': token } : undefined
+		);
 		if (!response.ok) throw new Error(`GitLab answered ${response.status}`);
 		all.push(...((await response.json()) as T[]));
 		page = response.headers.get('x-next-page') ?? '';
@@ -111,20 +137,4 @@ export function buildTree(groups: GitLabGroup[], projects: GitLabProject[]): Pro
 
 	if (me.children.length) roots.push(me);
 	return sortTree(roots);
-}
-
-let cache: { tree: ProjectNode[]; readAt: number } | null = null;
-
-export async function projectTree(fetcher: Fetch): Promise<ProjectNode[]> {
-	if (cache && Date.now() - cache.readAt < interval) return cache.tree;
-	try {
-		const [groups, projects] = await Promise.all([
-			readAll<GitLabGroup>(fetcher, `groups?visibility=public${owned}`),
-			readAll<GitLabProject>(fetcher, `projects?visibility=public${owned}`)
-		]);
-		cache = { tree: buildTree(groups, projects), readAt: Date.now() };
-	} catch (e) {
-		if (!cache) throw e;
-	}
-	return cache.tree;
 }

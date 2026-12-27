@@ -1,5 +1,5 @@
-import { projectTree } from '$lib/server/gitlab';
+import { projectTree } from '$lib/server';
 
-export async function load({ fetch }) {
-	return { tree: await projectTree(fetch) };
+export async function load() {
+	return { tree: await projectTree() };
 }

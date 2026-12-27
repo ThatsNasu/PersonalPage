@@ -1,20 +1,5 @@
 // The note of the refresh and its timer.
 
-/** The milliseconds until the state is read again, from when it was read. */
-export function remaining(readAt: number, now: number, interval: number): number {
-	return Math.min(interval, Math.max(0, readAt + interval - now));
-}
-
-/**
- * The milliseconds until the next refresh is tried: the time of the state, and after a
- * refresh that was tried and left the page with the state it had, the pause before the next
- * try, so the timer does not stand at `0:00`.
- */
-export function untilNext(readAt: number, now: number, interval: number, retryAt: number): number {
-	const left = remaining(readAt, now, interval);
-	return left === 0 ? Math.max(0, retryAt - now) : left;
-}
-
 /** The most a request of the refresh waits for an answer. */
 export const requestLimit = 15_000;
 

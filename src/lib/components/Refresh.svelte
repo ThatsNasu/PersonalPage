@@ -1,18 +1,27 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { asset } from '$app/paths';
-	import { clock, refresh, untilNext } from '$lib/refresh';
+	import { clock, refresh } from '$lib/refresh';
 
-	const { readAt, interval, stale }: { readAt: number | null; interval: number; stale: boolean } =
-		$props();
+	// The page asks its server for the state every `interval`, on a timer of its own; the server
+	// answers from its cache, which its worker keeps fresh. `cycle` is the average time the worker
+	// takes to read everything once, over its last full cycles: the next refresh of a state is
+	// estimated that long after it was read. The estimate is shown only and triggers nothing.
+	const {
+		readAt,
+		interval,
+		cycle,
+		stale
+	}: {
+		readAt: number | null;
+		interval: number;
+		cycle: { average: number; cycles: number } | null;
+		stale: boolean;
+	} = $props();
 
 	let now = $state(Date.now());
-	// A state that cannot be refreshed (the API is down) is asked for again after a pause, not every second.
-	let retryAt = $state(0);
 	// When a refresh last failed in this browser; a refresh that works removes it.
 	let failedAt = $state<number | null>(null);
-	// Whether a refresh is under way, which the note says.
-	let running = $state(false);
 	$effect(() => {
 		// A newly read state is not stale any more.
 		void readAt;
@@ -20,40 +29,48 @@
 	});
 
 	$effect(() => {
+		let askedAt = Date.now();
+		let running = false;
 		const timer = setInterval(() => {
 			now = Date.now();
-			const due = readAt === null || untilNext(readAt, now, interval, 0) === 0;
-			if (due && now >= retryAt && !running) {
-				retryAt = now + 30_000;
-				running = true;
-				void refresh(
-					() => fetch(asset('favicon.png'), { cache: 'no-store' }),
-					() => invalidateAll()
-				).then((worked) => {
-					running = false;
-					if (!worked) failedAt = Date.now();
-				});
-			}
+			if (running || now - askedAt < interval) return;
+			askedAt = now;
+			running = true;
+			void refresh(
+				() => fetch(asset('/favicon.png'), { cache: 'no-store' }),
+				() => invalidateAll()
+			).then((worked) => {
+				running = false;
+				failedAt = worked ? null : Date.now();
+			});
 		}, 1000);
 		return () => clearInterval(timer);
 	});
 
-	const left = $derived(readAt === null ? 0 : untilNext(readAt, now, interval, retryAt));
+	const estimate = $derived(readAt !== null && cycle ? readAt + Math.round(cycle.average) : null);
+	const left = $derived(estimate === null ? 0 : Math.max(0, estimate - now));
 </script>
 
 <p class="text-sm text-neutral-500 dark:text-neutral-400">
-	The state is refreshed every 5 minutes.
 	{#if readAt !== null}
-		Read at <time datetime={new Date(readAt).toISOString()}
+		Last refresh: <time datetime={new Date(readAt).toISOString()}
 			>{new Date(readAt).toLocaleTimeString()}</time
-		>{stale || failedAt !== null ? ', the last state that could be read' : ''}. {#if failedAt !== null}The
-			refresh at
+		>{stale || failedAt !== null ? ', the last state that could be read' : ''}. {#if failedAt !== null}Asking
+			for a newer state at
 			<time datetime={new Date(failedAt).toISOString()}
 				>{new Date(failedAt).toLocaleTimeString()}</time
 			>
-			failed; it is tried again.
-		{/if}{#if running}The state is being refreshed.{:else}Next refresh in
-			<span class="tabular-nums">{clock(left)}</span>.{/if}
+			failed; it is tried again.&#32;
+		{/if}{#if estimate !== null && cycle}Next estimated refresh:
+			<time datetime={new Date(estimate).toISOString()}
+				>{new Date(estimate).toLocaleTimeString()}</time
+			>
+			({left > 0 ? 'in ' : ''}<span class="tabular-nums"
+				>{left > 0 ? clock(left) : 'about now'}</span
+			>), based on an average of
+			{(cycle.average / 60_000).toFixed(1)} minutes for a full cycle over the last
+			{cycle.cycles === 1 ? 'cycle' : `${cycle.cycles} cycles`}.{:else}There is no estimate of the
+			next refresh yet: no full cycle is measured.{/if}
 	{:else}
 		The state cannot be loaded right now.
 	{/if}

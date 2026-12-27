@@ -101,5 +101,5 @@
 		</p>
 		<IssueGrid issues={data.issues} {sections} named={data.projectCount > 1} />
 	{/if}
-	<Refresh readAt={data.readAt} interval={data.interval} stale={data.stale} />
+	<Refresh readAt={data.readAt} interval={data.interval} cycle={data.cycle} stale={data.stale} />
 </article>
