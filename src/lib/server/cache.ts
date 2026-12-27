@@ -13,6 +13,8 @@ import type { ProjectNode } from '$lib/projects';
 
 /** The pause between two scan tasks. */
 const taskInterval = 5_000;
+/** How many full cycles of the queue the average of a cycle is taken over. */
+const measuredCycles = 10;
 
 type Task = { kind: 'root' } | { kind: 'group'; path: string } | { kind: 'project'; path: string };
 
@@ -21,6 +23,9 @@ const projects = new Map<string, GitLabProject>();
 const issues = new Map<string, { snapshot: Snapshot; failed: boolean }>();
 let tree: ProjectNode[] = [];
 const queue: Task[] = [];
+// A full cycle of the queue is the time between two scans of the root, which never leaves it.
+let rootScannedAt: number | null = null;
+const cycles: number[] = [];
 
 const warn = (what: string, error: unknown) =>
 	console.error(`${new Date().toISOString()} warning ${what}: ${reasonOf(error)}`);
@@ -90,6 +95,12 @@ function replaceChildren(
 async function run(task: Task): Promise<boolean> {
 	try {
 		if (task.kind === 'root') {
+			const now = Date.now();
+			if (rootScannedAt !== null) {
+				cycles.push(now - rootScannedAt);
+				if (cycles.length > measuredCycles) cycles.shift();
+			}
+			rootScannedAt = now;
 			const top = await readAll<GitLabGroup>(
 				`groups?visibility=public&top_level_only=true${owned}`
 			);
@@ -198,5 +209,14 @@ export async function issuesOf(paths: string[]): Promise<Answer> {
 				: Date.now()
 		},
 		stale
+	};
+}
+
+/** The average of the last full cycles of the queue in milliseconds, and how many it is taken over; null before the first. */
+export function cycle(): { average: number; cycles: number } | null {
+	if (cycles.length === 0) return null;
+	return {
+		average: cycles.reduce((sum, ms) => sum + ms, 0) / cycles.length,
+		cycles: cycles.length
 	};
 }

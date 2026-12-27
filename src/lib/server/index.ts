@@ -1,1 +1,1 @@
-export { issuesOf, projectTree } from './cache';
+export { cycle, issuesOf, projectTree } from './cache';

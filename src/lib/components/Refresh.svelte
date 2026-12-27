@@ -3,8 +3,21 @@
 	import { asset } from '$app/paths';
 	import { clock, refresh, untilNext } from '$lib/refresh';
 
-	const { readAt, interval, stale }: { readAt: number | null; interval: number; stale: boolean } =
-		$props();
+	// `cycle` is the average time the server takes to read everything once, over its last full
+	// cycles; the next refresh of a state is expected that long after it was read. Before the
+	// first cycle is measured, the browser asks again after `interval`.
+	const {
+		readAt,
+		interval,
+		cycle,
+		stale
+	}: {
+		readAt: number | null;
+		interval: number;
+		cycle: { average: number; cycles: number } | null;
+		stale: boolean;
+	} = $props();
+	const every = $derived(cycle ? Math.round(cycle.average) : interval);
 
 	let now = $state(Date.now());
 	// A state that cannot be refreshed (the API is down) is asked for again after a pause, not every second.
@@ -22,7 +35,7 @@
 	$effect(() => {
 		const timer = setInterval(() => {
 			now = Date.now();
-			const due = readAt === null || untilNext(readAt, now, interval, 0) === 0;
+			const due = readAt === null || untilNext(readAt, now, every, 0) === 0;
 			if (due && now >= retryAt && !running) {
 				retryAt = now + 30_000;
 				running = true;
@@ -38,13 +51,12 @@
 		return () => clearInterval(timer);
 	});
 
-	const left = $derived(readAt === null ? 0 : untilNext(readAt, now, interval, retryAt));
+	const left = $derived(readAt === null ? 0 : untilNext(readAt, now, every, retryAt));
 </script>
 
 <p class="text-sm text-neutral-500 dark:text-neutral-400">
-	The state is refreshed every 5 minutes.
 	{#if readAt !== null}
-		Read at <time datetime={new Date(readAt).toISOString()}
+		Last refresh: <time datetime={new Date(readAt).toISOString()}
 			>{new Date(readAt).toLocaleTimeString()}</time
 		>{stale || failedAt !== null ? ', the last state that could be read' : ''}. {#if failedAt !== null}The
 			refresh at
@@ -52,8 +64,14 @@
 				>{new Date(failedAt).toLocaleTimeString()}</time
 			>
 			failed; it is tried again.
-		{/if}{#if running}The state is being refreshed.{:else}Next refresh in
-			<span class="tabular-nums">{clock(left)}</span>.{/if}
+		{/if}{#if running}The state is being refreshed.{:else if cycle}Next estimated refresh:
+			<time datetime={new Date(readAt + every).toISOString()}
+				>{new Date(readAt + every).toLocaleTimeString()}</time
+			>
+			(in <span class="tabular-nums">{clock(left)}</span>), based on an average of
+			{(cycle.average / 60_000).toFixed(1)} minutes for a full cycle over the last
+			{cycle.cycles === 1 ? 'cycle' : `${cycle.cycles} cycles`}.{:else}Next check in
+			<span class="tabular-nums">{clock(left)}</span>; the time of a full cycle is not measured yet.{/if}
 	{:else}
 		The state cannot be loaded right now.
 	{/if}
