@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Meta from '$lib/components/Meta.svelte';
 	import { statusOf } from '$lib/status';
 	import { progressOf } from '$lib/milestones';
 	import { projectsIn } from '$lib/projects';
@@ -37,9 +38,12 @@
 	});
 </script>
 
-<svelte:head>
-	<title>{data.node?.title ?? 'Projects'} · thatsnasu</title>
-</svelte:head>
+<Meta
+	title="{data.node?.title ?? 'Projects'} · thatsnasu"
+	description={data.node
+		? data.node.description || `The state of the work in ${data.node.title}.`
+		: 'All my public projects and the state of the work in them.'}
+/>
 
 <article class="prose prose-neutral dark:prose-invert max-w-none">
 	{#if data.node}

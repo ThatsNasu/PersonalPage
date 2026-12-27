@@ -1,9 +1,12 @@
 <script>
 	import { formatDate } from '$lib/dateutils';
 	import { Button } from '$lib/components/ui/button';
+	import Meta from '$lib/components/Meta.svelte';
 
 	export let data;
 </script>
+
+<Meta title="LogBook · thatsnasu" description="All posts of the logbook of thatsnasu." />
 
 <section class="flex h-[5vh] min-h-[100px] w-full items-center justify-center">
 	<h1>LogBook</h1>
