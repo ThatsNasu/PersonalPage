@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { statusOf } from '$lib/status';
 	import { progressOf } from '$lib/milestones';
+	import { projectsIn } from '$lib/projects';
 	import IssueGrid from '$lib/components/IssueGrid.svelte';
 	import Refresh from '$lib/components/Refresh.svelte';
 
@@ -20,6 +21,20 @@
 			: {}
 	);
 	const scope = $derived(data.node ? data.node.title : 'all projects');
+	// The grid is split by the children of the scope: the namespaces on /projects, the groups
+	// and projects of a group. A project has no children and gets one grid.
+	const sections = $derived.by(() => {
+		const issues = data.issues;
+		if (!issues) return [];
+		const children = data.node ? data.node.children : data.tree;
+		if (children.length === 0) return [{ title: '', issues }];
+		return children
+			.map((child) => {
+				const paths = new Set(projectsIn(child).map((project) => project.path));
+				return { title: child.title, issues: issues.filter((issue) => paths.has(issue.project)) };
+			})
+			.filter((section) => section.issues.length > 0);
+	});
 </script>
 
 <svelte:head>
@@ -84,7 +99,7 @@
 			One square for each issue in {scope}, colored by its status. Each square is a link to the
 			issue; its title is shown when you hover or focus it. The legend names the colors.
 		</p>
-		<IssueGrid issues={data.issues} named={data.projectCount > 1} />
+		<IssueGrid issues={data.issues} {sections} named={data.projectCount > 1} />
 	{/if}
 	<Refresh readAt={data.readAt} interval={data.interval} stale={data.stale} />
 </article>

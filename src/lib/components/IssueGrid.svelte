@@ -10,8 +10,15 @@
 		labels: string[];
 		webUrl: string;
 	};
+	type Section = { title: string; issues: Issue[] };
 	// `named` puts the project in front of the number, for a scope of more than one project.
-	let { issues, named = false }: { issues: Issue[]; named?: boolean } = $props();
+	// `sections` splits the grid, each part under a separator with its title; without it the
+	// issues are one grid.
+	const {
+		issues,
+		sections,
+		named = false
+	}: { issues: Issue[]; sections?: Section[]; named?: boolean } = $props();
 	const nameOf = (issue: Issue) => `${named ? issue.project : ''}#${issue.iid} ${issue.title}`;
 
 	// What the hovered or focused square says: the title is shown in a line below the grid.
@@ -23,11 +30,15 @@
 	// The legend counts what the grid shows: the same issues, the same mapping to a status.
 	// The statuses the legend has switched on; none switched on shows every issue.
 	let selected = $state<string[]>([]);
-	const shown = $derived(
-		selected.length === 0
-			? issues
-			: issues.filter((issue) => selected.includes(statusOf(issue).name))
+	const isShown = (issue: Issue) =>
+		selected.length === 0 || selected.includes(statusOf(issue).name);
+	const parts = $derived(
+		(sections ?? [{ title: '', issues }]).map((section) => ({
+			title: section.title,
+			issues: section.issues.filter(isShown)
+		}))
 	);
+	const shownCount = $derived(parts.reduce((sum, part) => sum + part.issues.length, 0));
 	function toggle(name: string) {
 		selected = selected.includes(name)
 			? selected.filter((other) => other !== name)
@@ -44,31 +55,43 @@
 		{#if issues.length === 0}
 			<p class="text-neutral-500 dark:text-neutral-400">No issues here yet.</p>
 		{:else}
-			<ul
-				class="grid list-none p-0"
-				style="display: grid; gap: {gap}px; grid-template-columns: repeat({perRow}, minmax(0, 1fr))"
-				aria-label="Issues"
-			>
-				{#each shown as issue (issue.webUrl)}
-					{@const status = statusOf(issue)}
-					<li class="m-0 aspect-square p-0">
-						<a
-							href={issue.webUrl}
-							target="_blank"
-							rel="external noopener noreferrer"
-							class="block size-full rounded-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100"
-							style="background-color: {status.color}"
-							title="{nameOf(issue)} ({status.name})"
-							aria-label="{nameOf(issue)}, {status.name}"
-							onpointerenter={() => (caption = `${nameOf(issue)} (${status.name})`)}
-							onfocus={() => (caption = `${nameOf(issue)} (${status.name})`)}
-							onpointerleave={() => (caption = '')}
-							onblur={() => (caption = '')}
-						></a>
-					</li>
-				{/each}
-			</ul>
-			{#if shown.length === 0}
+			{#each parts as part, index (index)}
+				{#if part.issues.length > 0}
+					{#if part.title}
+						<p
+							class="m-0 mb-2 border-t border-neutral-300 pt-2 text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400"
+							class:mt-4={index > 0}
+						>
+							{part.title}
+						</p>
+					{/if}
+					<ul
+						class="m-0 grid list-none p-0"
+						style="display: grid; gap: {gap}px; grid-template-columns: repeat({perRow}, minmax(0, 1fr))"
+						aria-label={part.title ? `Issues of ${part.title}` : 'Issues'}
+					>
+						{#each part.issues as issue (issue.webUrl)}
+							{@const status = statusOf(issue)}
+							<li class="m-0 aspect-square p-0">
+								<a
+									href={issue.webUrl}
+									target="_blank"
+									rel="external noopener noreferrer"
+									class="block size-full rounded-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100"
+									style="background-color: {status.color}"
+									title="{nameOf(issue)} ({status.name})"
+									aria-label="{nameOf(issue)}, {status.name}"
+									onpointerenter={() => (caption = `${nameOf(issue)} (${status.name})`)}
+									onfocus={() => (caption = `${nameOf(issue)} (${status.name})`)}
+									onpointerleave={() => (caption = '')}
+									onblur={() => (caption = '')}
+								></a>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			{/each}
+			{#if shownCount === 0}
 				<p class="text-neutral-500 dark:text-neutral-400">
 					No issue has a status that is switched on.
 				</p>
