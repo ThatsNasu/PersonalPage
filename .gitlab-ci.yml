@@ -1,10 +1,34 @@
 image: node:24-alpine
 
+# The shared image and deployment blocks, included by branch: main uses
+# its main, rc its rc, every other branch its dev.
+include:
+  - local: ci/config.yml
+  - project: templates/ci-templates
+    ref: main
+    file: &blocks
+      - ci/image.yml
+      - ci/k8s.yml
+    rules:
+      - if: $CI_COMMIT_BRANCH == "main"
+  - project: templates/ci-templates
+    ref: rc
+    file: *blocks
+    rules:
+      - if: $CI_COMMIT_BRANCH == "rc"
+  - project: templates/ci-templates
+    ref: dev
+    file: *blocks
+    rules:
+      - if: $CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != "rc"
+
 stages:
   - lint
   - test
   - build
   - package
+  - diff
+  - deploy
 
 lint_code:
   stage: lint
@@ -31,6 +55,9 @@ build_app:
     - npm run build
     - APP_VERSION=$(node -p "require('./package.json').version")
     - echo $APP_VERSION > version.txt
+    # The version of the image of a branch environment: the version of
+    # package.json, the branch and the commit, so every commit gets its own tag.
+    - echo "VERSION=${APP_VERSION}-${CI_COMMIT_REF_SLUG}.g${CI_COMMIT_SHORT_SHA}" > version.env
 
   artifacts:
     paths:
@@ -38,6 +65,8 @@ build_app:
       - package.json
       - package-lock.json
       - version.txt
+    reports:
+      dotenv: version.env
     expire_in: 1 day
 
 build_image:
@@ -68,3 +97,80 @@ build_image:
       --context "${CI_PROJECT_DIR}"
       --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
       --destination "${IMAGE_NAME_TAGGED}"
+
+# The branch environments: every protected branch except the default branch
+# publishes its own image and deploys it into NAMESPACE_BASE-<branch slug>, at
+# <branch slug>.EXPOSURE_BASE_HOST. The default branch keeps `build_image`.
+.branch-environment:
+  rules:
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+
+publish:
+  extends: [.image-publish, .branch-environment]
+  stage: package
+  # A Kaniko image of the debug type, with a shell.
+  image:
+    name: registry.thatsnasu.dev/templates/kaniko:v1.25.25@sha256:bac23737738c19642736602cd1baf14c2be1105e091b19b29c7738f63cdd5343
+    entrypoint: ['']
+  needs:
+    - job: build_app
+      artifacts: true
+    - job: lint_code
+      artifacts: false
+    - job: test_unit
+      artifacts: false
+
+# The namespace, the host name and the image of the branch, before the
+# manifests are rendered.
+.resolve-environment:
+  script:
+    - |
+      export NAMESPACE="${NAMESPACE_BASE}-${CI_COMMIT_REF_SLUG}"
+      export EXPOSURE_HOST="${CI_COMMIT_REF_SLUG}.${EXPOSURE_BASE_HOST}"
+      export IMAGE_TAG="${IMAGE_VERSION:-placeholder}"
+      echo "NAMESPACE=${NAMESPACE} EXPOSURE_HOST=${EXPOSURE_HOST} IMAGE_TAG=${IMAGE_TAG}"
+
+# Offline, on every pipeline: no cluster, no credentials.
+validate:
+  extends: .k8s-validate
+  stage: test
+  needs: []
+  script:
+    - !reference [.resolve-environment, script]
+    - !reference [.k8s-render, script]
+    - !reference [.k8s-validate, script]
+
+# The jobs that talk to the cluster, on the runner that can reach it. They exist
+# only where the cluster credentials do.
+.cluster:
+  extends: .k8s-base
+  tags: [cloudia]
+  rules:
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $KUBE_ADMIN_KEY'
+  needs:
+    - job: publish
+      artifacts: true
+
+diff:
+  extends: .cluster
+  stage: diff
+  script:
+    - !reference [.resolve-environment, script]
+    - !reference [.k8s-kubeconfig, script]
+    - !reference [.k8s-render, script]
+    - !reference [.k8s-diff, script]
+
+deploy:
+  extends: .cluster
+  stage: deploy
+  needs:
+    - job: publish
+      artifacts: true
+    - job: diff
+      artifacts: false
+  script:
+    - !reference [.resolve-environment, script]
+    - !reference [.k8s-kubeconfig, script]
+    - !reference [.k8s-render, script]
+    - !reference [.k8s-apply, script]
+    - !reference [.k8s-rollout, script]

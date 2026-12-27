@@ -1,0 +1,14 @@
+# The certificate of the host name, issued by a cert-manager ClusterIssuer into
+# the secret that the ListenerSet refers to.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ${CI_PROJECT_NAME}-tls
+  namespace: ${NAMESPACE}
+spec:
+  secretName: ${CI_PROJECT_NAME}-tls
+  dnsNames:
+    - ${EXPOSURE_HOST}
+  issuerRef:
+    kind: ClusterIssuer
+    name: ${CLUSTER_ISSUER}

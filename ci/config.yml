@@ -1,0 +1,27 @@
+# Values of the deployment of a branch environment. They are variables of the
+# pipeline file, so they do not work in `include:`, which only expands project,
+# group, instance and predefined variables.
+variables:
+  # Every protected branch except the default branch deploys into the
+  # namespace NAMESPACE_BASE-<branch slug>, reachable at
+  # <branch slug>.EXPOSURE_BASE_HOST. The default branch is not deployed by the
+  # pipeline.
+  NAMESPACE_BASE: 'thatsnasu'
+  EXPOSURE_BASE_HOST: 'thatsnasu.dev'
+  # The shared Gateway (and its namespace) the ListenerSet attaches to, and the
+  # cert-manager ClusterIssuer of the certificate.
+  GATEWAY_NAME: 'envoy'
+  GATEWAY_NAMESPACE: 'envoy-gateway-system'
+  CLUSTER_ISSUER: 'letsencrypt-prod-gateway'
+  # The pull secret that the deploy creates in the namespace from
+  # REGISTRY_USER and REGISTRY_USER_KEY, for the registry of this project.
+  K8S_PULL_SECRET_NAME: 'registry-pull'
+  REGISTRY_BASE_URL: '$CI_REGISTRY'
+  # The directories of the manifests, and the version whose schemas the
+  # manifests are checked against (the version of the cluster).
+  K8S_RENDER_DIRS: 'manifests exposure/envoy-gateway'
+  K8S_KUBERNETES_VERSION: '1.35.5'
+  # The secret of the site, rendered in memory by the deploy: GITLAB_TOKEN is
+  # the read-only token the site reads the GitLab API with.
+  K8S_SECRET_TEMPLATE: 'manifests/secret-template.yaml'
+  K8S_SECRET_VARIABLES: 'GITLAB_TOKEN'
