@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Meta from '$lib/components/Meta.svelte';
 	import { statusOf } from '$lib/status';
 	import { progressOf } from '$lib/milestones';
 	import { projectsIn } from '$lib/projects';
@@ -37,11 +38,17 @@
 	});
 </script>
 
-<svelte:head>
-	<title>{data.node?.title ?? 'Projects'} · thatsnasu</title>
-</svelte:head>
+<Meta
+	title="{data.node?.title ?? 'Projects'} · thatsnasu"
+	description={data.node
+		? data.node.description || `The state of the work in ${data.node.title}.`
+		: 'All my public projects and the state of the work in them.'}
+/>
 
-<article class="prose prose-neutral dark:prose-invert max-w-none">
+<!-- The text keeps a readable width; the grid of the issues takes the whole width. -->
+<article
+	class="prose prose-neutral dark:prose-invert max-w-none [&>h1]:max-w-[1200px] [&>h2]:max-w-[1200px] [&>p]:max-w-[1200px] [&>table]:max-w-[1200px] [&>ul]:max-w-[1200px]"
+>
 	{#if data.node}
 		<h1>{data.node.title}</h1>
 		<p>{data.node.description}</p>

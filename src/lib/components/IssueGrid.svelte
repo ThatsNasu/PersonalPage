@@ -50,7 +50,9 @@
 	);
 </script>
 
-<div class="flex flex-wrap items-start gap-x-10 gap-y-4">
+<!-- The grid takes the width that the legend leaves, in steps of five columns; the legend keeps
+     its own width at the right edge. -->
+<div class="flex flex-wrap items-start gap-x-16 gap-y-4">
 	<div class="min-w-80 flex-1" bind:clientWidth={width}>
 		{#if issues.length === 0}
 			<p class="text-neutral-500 dark:text-neutral-400">No issues here yet.</p>
@@ -102,7 +104,7 @@
 	<!-- The legend sticks below the fixed header of the site (its height comes from the layout)
 	     while the grid is scrolled past it, and stays in place when scrolled up. -->
 	<ul
-		class="sticky m-0 flex list-none flex-col gap-1 p-0 text-sm text-neutral-500 dark:text-neutral-400"
+		class="sticky m-0 flex shrink-0 list-none flex-col gap-1 p-0 pr-4 text-sm text-neutral-500 dark:text-neutral-400"
 		style="top: calc(var(--header-height, 0px) + 1rem)"
 		aria-label="Legend"
 	>

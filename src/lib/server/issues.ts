@@ -25,7 +25,7 @@ export type Snapshot = {
 export type Answer = { snapshot: Snapshot | null; stale: boolean };
 
 /** How often the page asks its server for the state; the server answers from its cache. */
-export const interval = 60 * 1000;
+export const interval = 30 * 1000;
 const maxPages = 50;
 
 type GitLabIssue = {

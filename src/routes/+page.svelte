@@ -1,9 +1,15 @@
 <script>
 	import { formatDate } from '$lib/dateutils';
 	import { Button } from '$lib/components/ui/button';
+	import Meta from '$lib/components/Meta.svelte';
 
 	export let data;
 </script>
+
+<Meta
+	title="Devlog · thatsnasu"
+	description="The devlog of thatsnasu: the latest posts of the logbook."
+/>
 
 <section class="flex h-[5vh] min-h-[100px] w-full items-center justify-center">
 	<h1>Devlog</h1>

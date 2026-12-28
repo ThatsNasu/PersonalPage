@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Meta from '$lib/components/Meta.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { formatDate } from '$lib/dateutils';
 
@@ -6,11 +7,7 @@
 </script>
 
 <!-- SEO -->
-<svelte:head>
-	<title>{data.meta.title}</title>
-	<meta property="og:type" content="article" />
-	<meta property="og:title" content={data.meta.title} />
-</svelte:head>
+<Meta title="{data.meta.title} · thatsnasu" description={data.meta.description} type="article" />
 <div class="p-4">
 	<article class="bg-muted mx-auto w-full max-w-[1200px] rounded-xl p-8 px-16 shadow-xl">
 		<hgroup class="flex justify-between align-top">
