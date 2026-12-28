@@ -67,7 +67,7 @@
 	<nav class="w-56 shrink-0 bg-neutral-300 dark:bg-neutral-950">
 		{@render tree(data.tree, [], 0)}
 	</nav>
-	<div class="max-w-[1200px] min-w-0 flex-1 p-8">
+	<div class="min-w-0 flex-1 p-8">
 		{@render children()}
 	</div>
 </section>
